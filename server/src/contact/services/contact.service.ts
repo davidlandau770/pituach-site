@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "crypto";
 import { CustomError } from "../../utils/handleError";
 import { getSite } from "../config/sites";
 import {
@@ -37,6 +38,18 @@ const formatDate = (date: Date) => {
   return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`;
 };
 
+export interface TrustedOptions {
+  key?: string;
+  ownerSubject?: unknown;
+  confirmation?: { subject?: unknown; html?: unknown };
+}
+
+const sameSecret = (a: string, b: string) =>
+  timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
+
+const text = (value: unknown, max: number) =>
+  typeof value === "string" && value.trim() ? value.trim().slice(0, max) : undefined;
+
 const logFailure = (what: string, result: PromiseSettledResult<unknown>) => {
   if (result.status === "rejected") {
     const reason = result.reason instanceof Error ? result.reason.message : String(result.reason);
@@ -50,6 +63,7 @@ export const sendContactEmailService = async (
   message: string,
   clientId: string,
   phone = "",
+  options: TrustedOptions = {},
 ): Promise<void> => {
   // 1. Validation
   const site = getSite(clientId);
@@ -57,6 +71,16 @@ export const sendContactEmailService = async (
     console.log("CONTACT", `unknown clientId: ${clientId.slice(0, 40)}`, "redBright");
     throw new CustomError("האתר לא מוגדר לקבלת פניות", 403, "CONTACT");
   }
+
+  // A site with a key accepts requests only from its own server.
+  const trusted = Boolean(site.apiKey && options.key && sameSecret(options.key, site.apiKey));
+  if (site.apiKey && !trusted) {
+    console.log("CONTACT", `bad or missing key for ${clientId}`, "redBright");
+    throw new CustomError("אין הרשאה", 403, "CONTACT");
+  }
+  const ownerSubject = trusted ? text(options.ownerSubject, 200) : undefined;
+  const customSubject = trusted ? text(options.confirmation?.subject, 200) : undefined;
+  const customHtml = trusted ? text(options.confirmation?.html, 50_000) : undefined;
 
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const safeEmail = email.toLowerCase().trim();
@@ -96,7 +120,7 @@ export const sendContactEmailService = async (
       to: site.ownerEmail,
       replyTo: safeEmail,
       fromName: site.name,
-      subject: `פנייה חדשה מ${site.name}: ${safeName}`,
+      subject: ownerSubject || `פנייה חדשה מ${site.name}: ${safeName}`,
       html: `
         <div dir="rtl" style="font-family: sans-serif; line-height: 1.6; text-align: right;">
           <h2 style="color: #333;">פנייה חדשה מהאתר ${escapeHtml(site.name)}</h2>
@@ -133,8 +157,8 @@ export const sendContactEmailService = async (
       to: safeEmail,
       replyTo: site.ownerEmail,
       fromName: site.name,
-      subject: `תודה על פנייתך ל${site.name}`,
-      html: `
+      subject: customSubject || `תודה על פנייתך ל${site.name}`,
+      html: customHtml || `
         <div dir="rtl" style="font-family: sans-serif; line-height: 1.6; text-align: right;">
           <h2 style="color: #333;">היי ${escapeHtml(safeName)},</h2>
           <p>תודה שפנית אלינו. קיבלנו את הודעתך ונחזור אליך בהקדם.</p>

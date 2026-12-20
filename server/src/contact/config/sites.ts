@@ -10,6 +10,7 @@ import { CONTACT_SITES } from "../../helpers/environments";
  *     "url": "https://pituach770.com",
  *     "ownerEmail": "owner@example.com",
  *     "sheetTab": "<optional tab for this site only>",
+ *     "apiKey": "<optional secret; when set, every request must send it>",
  *     "sheetId": "<optional spreadsheet for that tab, default: the central one>"
  *   }
  * }
@@ -22,6 +23,9 @@ export interface ContactSite {
   ownerEmail: string;
   sheetId?: string;
   sheetTab?: string;
+  // A site whose own server calls the hub sends this in the x-contact-key
+  // header. Only such requests may set their own email subject and body.
+  apiKey?: string;
 }
 
 let sites: Record<string, ContactSite> = {};
