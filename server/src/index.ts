@@ -11,4 +11,4 @@ app.use(express.json());
 app.use(router);
 app.use(handleError);
 
-app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
+app.listen(PORT, () => console.log(`Server running on port ${PORT} (auto-deploy test)`));
