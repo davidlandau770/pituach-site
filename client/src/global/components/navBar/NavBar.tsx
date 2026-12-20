@@ -1,11 +1,26 @@
 import { Box, Typography, Button } from "@mui/material";
+import { useLocation, useNavigate } from "react-router-dom";
 import logo from "../../../assets/לוגו.png";
 
-const scrollTo = (id: string) => {
-  document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
-};
-
 export default function NavBar({ scrolled }: { scrolled?: boolean }) {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const onHome = pathname === "/";
+
+  // On the home page scroll to the section; elsewhere go home and land on it.
+  const scrollTo = (id: string) => {
+    if (onHome) {
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    } else {
+      navigate(`/#${id}`);
+    }
+  };
+
+  const goTop = () => {
+    if (onHome) window.scrollTo({ top: 0, behavior: "smooth" });
+    else navigate("/");
+  };
+
   return (
     <Box
       sx={{
@@ -30,7 +45,7 @@ export default function NavBar({ scrolled }: { scrolled?: boolean }) {
       <Box
         component="button"
         aria-label="חזרה לראש הדף"
-        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+        onClick={goTop}
         sx={{
           background: "none",
           border: "none",
