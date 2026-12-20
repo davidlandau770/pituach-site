@@ -287,7 +287,7 @@ const AboutSection: FC = () => {
                     color: "#D4DCEC",
                   }}
                 >
-                  מה תקבל אצלנו
+                  התחומים שלנו
                 </Typography>
               </Box>
               {SKILLS.map((skill, i) => (

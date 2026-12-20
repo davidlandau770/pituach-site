@@ -52,7 +52,7 @@ const FooterSection: FC = () => {
             הצהרת נגישות
           </Box>
           <Typography sx={{ color: "#607898", fontSize: "0.82rem" }}>
-            © כל הזכויות שמורות — 2025
+            © כל הזכויות שמורות — {new Date().getFullYear()}
           </Typography>
         </Box>
       </Box>

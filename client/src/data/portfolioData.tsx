@@ -81,14 +81,14 @@ export interface StatItem {
 
 export const STATS: StatItem[] = [
   {
-    number: 2,
+    number: 6,
     suffix: "+",
     label: "שנות ניסיון",
     icon: BoltIcon,
     color: "#C4A86A",
   },
   {
-    number: 3,
+    number: 4,
     suffix: "+",
     label: "פרויקטים הושלמו",
     icon: RocketLaunchIcon,

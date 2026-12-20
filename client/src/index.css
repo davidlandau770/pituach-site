@@ -282,3 +282,23 @@ html.a11y-links button {
   outline: 2px dashed #FFD700 !important;
   outline-offset: 3px !important;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #C0B2FF;
+  outline-offset: 3px;
+}

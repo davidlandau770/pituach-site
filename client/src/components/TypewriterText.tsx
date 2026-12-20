@@ -52,7 +52,7 @@ const TypewriterText: FC = () => {
           width: "2px",
           height: "0.82em",
           background: "#F0C050",
-          ml: "2px",
+          mr: "2px",
           verticalAlign: "text-bottom",
           animation: "blink 0.85s step-end infinite",
         }}

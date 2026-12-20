@@ -28,8 +28,14 @@ export default function NavBar({ scrolled }: { scrolled?: boolean }) {
     >
       {/* Logo */}
       <Box
+        component="button"
+        aria-label="חזרה לראש הדף"
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
         sx={{
+          background: "none",
+          border: "none",
+          p: 0,
+          fontFamily: "inherit",
           display: "flex",
           alignItems: "center",
           gap: 1.5,
@@ -70,9 +76,14 @@ export default function NavBar({ scrolled }: { scrolled?: boolean }) {
           { label: "אודות", id: "about" },
         ].map((link) => (
           <Box
+            component="button"
             key={link.id}
             onClick={() => scrollTo(link.id)}
             sx={{
+              background: "none",
+              border: "none",
+              p: 0,
+              fontFamily: "inherit",
               color: "#A4B8CC",
               cursor: "pointer",
               fontSize: "0.9rem",

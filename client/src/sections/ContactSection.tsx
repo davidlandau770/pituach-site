@@ -68,19 +68,19 @@ interface ContactItem {
 const contactInfo: ContactItem[] = [
   {
     Icon: EmailOutlinedIcon,
-    label: "Email",
+    label: "מייל",
     color: "#B0A0FF",
     href: "mailto:770pituach@gmail.com",
   },
   {
     Icon: WhatsAppIcon,
-    label: "WhatsApp",
+    label: "וואטסאפ",
     color: "#4ADE80",
     href: "https://wa.me/18566778770/?text=*פיתוח%20770*%0Aשלום%20וברכה,%20רציתי%20לדעת:%20",
   },
   {
     Icon: PhoneIcon,
-    label: "דברו איתי",
+    label: "התקשרו אלינו",
     color: "#FFA07A",
     href: "tel:0559194449",
   },
@@ -110,8 +110,6 @@ const ContactSection: FC = () => {
     setStatus("loading");
     setErrorMessage("");
 
-    console.log({ VITE_CLID });
-
     try {
       const res = await fetch(`${VITE_API_URL}/api/contact`, {
         method: "POST",
@@ -122,10 +120,10 @@ const ContactSection: FC = () => {
         }),
       });
 
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        throw new Error(data.message || "משהו השתבש, נסה שוב מאוחר יותר");
+        throw new Error(data.message || "משהו השתבש, נסו שוב מאוחר יותר");
       }
 
       setStatus("success");
@@ -233,7 +231,7 @@ const ContactSection: FC = () => {
 
       <Container maxWidth="md" sx={{ position: "relative", zIndex: 1 }}>
         <SectionHeader
-          badge="צור קשר"
+          badge="צרו קשר"
           title="יאללה, בואו נעשה משהו גדול"
           subtitle="מוכנים להתחיל? השאירו פרטים ונחזור אליכם בהקדם."
         />
@@ -290,6 +288,7 @@ const ContactSection: FC = () => {
                 <a
                   key={label}
                   href={href}
+                  aria-label={label}
                   target={href.startsWith("mailto:") ? "_self" : "_blank"}
                   rel="noopener noreferrer"
                   style={{ textDecoration: "none" }}
@@ -336,7 +335,7 @@ const ContactSection: FC = () => {
                 "& .MuiAlert-icon": { color: "#5AA880" },
               }}
             >
-              ההודעה נשלחה! נחזור אליך בהקדם.
+              ההודעה נשלחה! נחזור אליכם בהקדם.
             </Alert>
           )}
 
@@ -353,7 +352,7 @@ const ContactSection: FC = () => {
                 "& .MuiAlert-icon": { color: "#C08080" },
               }}
             >
-              {errorMessage ?? "שגיאה בשליחה — נסה שוב."}
+              {errorMessage || "שגיאה בשליחה — נסו שוב."}
             </Alert>
           )}
 
@@ -367,7 +366,7 @@ const ContactSection: FC = () => {
             >
               <TextField
                 name="name"
-                label="השם שלך"
+                label="שם מלא"
                 value={form.name}
                 onChange={handleChange}
                 onFocus={() => setFocused("name")}
@@ -392,7 +391,7 @@ const ContactSection: FC = () => {
 
             <TextField
               name="message"
-              label="ספר לנו על הפרויקט שלך"
+              label="ספרו לנו על הפרויקט"
               value={form.message}
               onChange={handleChange}
               onFocus={() => setFocused("message")}
@@ -439,7 +438,7 @@ const ContactSection: FC = () => {
                   שולח...
                 </Box>
               ) : (
-                "שגר הודעה"
+                "שליחת הודעה"
               )}
             </Button>
           </Box>
