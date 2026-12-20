@@ -1,0 +1,36 @@
+import { CONTACT_SITES } from "../../helpers/environments";
+
+/**
+ * The sites whose contact forms this server accepts.
+ * Set in the CONTACT_SITES env var as JSON, keyed by the site's clientId:
+ *
+ * {
+ *   "<clientId>": {
+ *     "name": "פיתוח 770",
+ *     "url": "https://pituach770.com",
+ *     "ownerEmail": "owner@example.com",
+ *     "sheetId": "<optional spreadsheet id for this site only>"
+ *   }
+ * }
+ *
+ * Remember to add each site's origin to CORS_WHITE_LIST as well.
+ */
+export interface ContactSite {
+  name: string;
+  url: string;
+  ownerEmail: string;
+  sheetId?: string;
+}
+
+let sites: Record<string, ContactSite> = {};
+
+try {
+  sites = JSON.parse(CONTACT_SITES);
+} catch (err) {
+  console.error("CONTACT_SITES is not valid JSON", err);
+}
+
+export const getSite = (clientId: string): ContactSite | undefined =>
+  Object.prototype.hasOwnProperty.call(sites, clientId) ? sites[clientId] : undefined;
+
+export const siteCount = () => Object.keys(sites).length;

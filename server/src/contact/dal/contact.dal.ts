@@ -1,47 +1,34 @@
-import { GOOGLE_SHEET_URL } from "../../helpers/environments";
-import { CustomError } from "../../utils/handleError";
+import { CENTRAL_SHEET_ID } from "../../helpers/environments";
+import { appendRow } from "../../integrations/googleSheets";
+import { sendEmail, EmailInput } from "../../integrations/resend";
+import { ContactSite } from "../config/sites";
 
-interface GoogleSheetPayload {
-  clientId: string;
+export interface ContactRecord {
+  receivedAt: string;
   name: string;
   email: string;
   message: string;
-  clientEmailSubject: string;
-  clientEmailHtml: string;
 }
 
-export const sendContactEmailDAL = async (
-  payload: GoogleSheetPayload,
-): Promise<void> => {
-  try {
-    const res = await fetch(GOOGLE_SHEET_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
+const CENTRAL_TAB = "כל הפניות";
+const CENTRAL_HEADER = ["תאריך", "אתר", "שם", "אימייל", "הודעה"];
+const SITE_TAB = "פניות";
+const SITE_HEADER = ["תאריך", "שם", "אימייל", "הודעה"];
 
-    if (!res.ok) {
-      throw new CustomError(
-        "שגיאה בתקשורת עם שרת הנתונים",
-        res.status,
-        "GOOGLE_ERROR",
-      );
-    }
-
-    const json = await res.json();
-
-    if (json.result !== "success") {
-      throw new CustomError(
-        json.message || "חלה שגיאה בסנכרון הנתונים",
-        500,
-        "GOOGLE_ERROR",
-      );
-    }
-  } catch (error) {
-    // אם זו כבר שגיאה שלנו (CustomError), פשוט זרוק אותה הלאה
-    if (error instanceof CustomError) throw error;
-
-    // אם זו שגיאת רשת (למשל fetch failed), הפוך אותה ל-CustomError
-    throw new CustomError("נכשלה ההתקשרות עם שרת גוגל", 503, "NETWORK_ERROR");
-  }
+export const saveToCentralSheet = (site: ContactSite, r: ContactRecord) => {
+  if (!CENTRAL_SHEET_ID) return Promise.reject(new Error("CENTRAL_SHEET_ID is not set"));
+  return appendRow(CENTRAL_SHEET_ID, CENTRAL_TAB, CENTRAL_HEADER, [
+    r.receivedAt,
+    site.name,
+    r.name,
+    r.email,
+    r.message,
+  ]);
 };
+
+export const saveToSiteSheet = (site: ContactSite, r: ContactRecord) => {
+  if (!site.sheetId) return Promise.resolve();
+  return appendRow(site.sheetId, SITE_TAB, SITE_HEADER, [r.receivedAt, r.name, r.email, r.message]);
+};
+
+export const sendMail = (input: EmailInput) => sendEmail(input);

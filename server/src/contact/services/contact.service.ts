@@ -1,6 +1,11 @@
-import { SITE_URL } from "../../helpers/environments";
 import { CustomError } from "../../utils/handleError";
-import { sendContactEmailDAL } from "../dal/contact.dal";
+import { getSite } from "../config/sites";
+import {
+  ContactRecord,
+  saveToCentralSheet,
+  saveToSiteSheet,
+  sendMail,
+} from "../dal/contact.dal";
 
 const escapeHtml = (str: string) =>
   str
@@ -10,15 +15,38 @@ const escapeHtml = (str: string) =>
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 
+const nl2br = (str: string) => escapeHtml(str).replace(/\r?\n/g, "<br />");
+
+const formatDate = (date: Date) =>
+  new Intl.DateTimeFormat("he-IL", {
+    timeZone: "Asia/Jerusalem",
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(date);
+
+const logFailure = (what: string, result: PromiseSettledResult<unknown>) => {
+  if (result.status === "rejected") {
+    const reason = result.reason instanceof Error ? result.reason.message : String(result.reason);
+    console.log("CONTACT", `${what} failed: ${reason}`, "redBright");
+  }
+};
+
 export const sendContactEmailService = async (
   name: string,
   email: string,
   message: string,
   clientId: string,
 ): Promise<void> => {
-  // 1. ולידציות
+  // 1. Validation
+  const site = getSite(clientId);
+  if (!site) {
+    console.log("CONTACT", `unknown clientId: ${clientId.slice(0, 40)}`, "redBright");
+    throw new CustomError("האתר לא מוגדר לקבלת פניות", 403, "CONTACT");
+  }
+
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!emailRegex.test(email)) {
+  const safeEmail = email.toLowerCase().trim();
+  if (!emailRegex.test(safeEmail) || safeEmail.length > 200) {
     throw new CustomError("כתובת אימייל לא תקינה", 400, "VALIDATION");
   }
 
@@ -33,28 +61,71 @@ export const sendContactEmailService = async (
     throw new CustomError("ההודעה ארוכה מדי", 400, "VALIDATION");
   }
 
-  // 2. הכנת התוכן (לוגיקה עסקית)
-  const siteName = "פיתוח 770";
-  const clientEmailSubject = `תודה על פנייתך ל${siteName}`;
-  const clientEmailHtml = `
-    <div dir="rtl" style="font-family: sans-serif; line-height: 1.6; text-align: right;">
-      <h2 style="color: #333;">היי ${escapeHtml(safeName)},</h2>
-      <p>תודה שפנית אלינו. קיבלנו את הודעתך ונחזור אליך בהקדם.</p>
-      <div style="background: #f9f9f9; padding: 10px; border-right: 4px solid #ddd; margin: 15px 0;">
-        <p style="margin: 0; font-style: italic;">"${escapeHtml(safeMessage)}"</p>
-      </div>
-      <p>בברכה,<br /><strong>${siteName}</strong></p>
-      <a href="https://${SITE_URL}">${SITE_URL}</a>
-    </div>
-  `;
-
-  // 3. קריאה לשכבת הנתונים
-  await sendContactEmailDAL({
-    clientId,
+  const record: ContactRecord = {
+    receivedAt: formatDate(new Date()),
     name: safeName,
-    email: email.toLowerCase().trim(),
+    email: safeEmail,
     message: safeMessage,
-    clientEmailSubject,
-    clientEmailHtml,
-  });
+  };
+
+  // 2. Save the message and tell the site owner, all at once.
+  const [central, siteSheet, owner] = await Promise.allSettled([
+    saveToCentralSheet(site, record),
+    saveToSiteSheet(site, record),
+    sendMail({
+      to: site.ownerEmail,
+      replyTo: safeEmail,
+      fromName: site.name,
+      subject: `פנייה חדשה מ${site.name}: ${safeName}`,
+      html: `
+        <div dir="rtl" style="font-family: sans-serif; line-height: 1.6; text-align: right;">
+          <h2 style="color: #333;">פנייה חדשה מהאתר ${escapeHtml(site.name)}</h2>
+          <p><strong>שם:</strong> ${escapeHtml(safeName)}<br />
+          <strong>אימייל:</strong> ${escapeHtml(safeEmail)}<br />
+          <strong>תאריך:</strong> ${escapeHtml(record.receivedAt)}</p>
+          <div style="background: #f9f9f9; padding: 10px; border-right: 4px solid #ddd; margin: 15px 0;">
+            ${nl2br(safeMessage)}
+          </div>
+          <p style="color: #777; font-size: 13px;">אפשר להשיב למייל הזה כדי לענות ישירות לפונה.</p>
+        </div>
+      `,
+    }),
+  ]);
+
+  logFailure("central sheet", central);
+  logFailure("site sheet", siteSheet);
+  logFailure("owner email", owner);
+
+  // The message counts as received if it was saved somewhere or reached the owner.
+  const received =
+    central.status === "fulfilled" ||
+    (site.sheetId && siteSheet.status === "fulfilled") ||
+    owner.status === "fulfilled";
+
+  if (!received) {
+    throw new CustomError("לא הצלחנו לשלוח את ההודעה, נסו שוב או פנו אלינו בוואטסאפ", 502, "CONTACT");
+  }
+
+  // 3. Thank the person who wrote. A failure here does not fail the request.
+  try {
+    await sendMail({
+      to: safeEmail,
+      replyTo: site.ownerEmail,
+      fromName: site.name,
+      subject: `תודה על פנייתך ל${site.name}`,
+      html: `
+        <div dir="rtl" style="font-family: sans-serif; line-height: 1.6; text-align: right;">
+          <h2 style="color: #333;">היי ${escapeHtml(safeName)},</h2>
+          <p>תודה שפנית אלינו. קיבלנו את הודעתך ונחזור אליך בהקדם.</p>
+          <div style="background: #f9f9f9; padding: 10px; border-right: 4px solid #ddd; margin: 15px 0;">
+            <p style="margin: 0; font-style: italic;">${nl2br(safeMessage)}</p>
+          </div>
+          <p>בברכה,<br /><strong>${escapeHtml(site.name)}</strong></p>
+          <a href="${escapeHtml(site.url)}">${escapeHtml(site.url.replace(/^https?:\/\//, ""))}</a>
+        </div>
+      `,
+    });
+  } catch (err) {
+    console.log("CONTACT", `confirmation email failed: ${(err as Error).message}`, "redBright");
+  }
 };
