@@ -9,7 +9,8 @@ import { CONTACT_SITES } from "../../helpers/environments";
  *     "name": "פיתוח 770",
  *     "url": "https://pituach770.com",
  *     "ownerEmail": "owner@example.com",
- *     "sheetId": "<optional spreadsheet id for this site only>"
+ *     "sheetTab": "<optional tab for this site only>",
+ *     "sheetId": "<optional spreadsheet for that tab, default: the central one>"
  *   }
  * }
  *
@@ -20,6 +21,7 @@ export interface ContactSite {
   url: string;
   ownerEmail: string;
   sheetId?: string;
+  sheetTab?: string;
 }
 
 let sites: Record<string, ContactSite> = {};

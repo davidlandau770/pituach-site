@@ -9,6 +9,8 @@ export const CORS_WHITE_LIST = process.env.CORS_WHITE_LIST || "[]";
 export const CONTACT_SITES = process.env.CONTACT_SITES || "{}";
 // Spreadsheet that collects the messages of all sites.
 export const CENTRAL_SHEET_ID = process.env.CENTRAL_SHEET_ID || "";
+// Tab in that spreadsheet; columns are matched by their header names.
+export const CENTRAL_SHEET_TAB = process.env.CENTRAL_SHEET_TAB || "כל הפניות";
 // The whole JSON key file of the Google service account.
 export const GOOGLE_SERVICE_ACCOUNT_JSON = process.env.GOOGLE_SERVICE_ACCOUNT_JSON || "";
 export const RESEND_API_KEY = process.env.RESEND_API_KEY || "";

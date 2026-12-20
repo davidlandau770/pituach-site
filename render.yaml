@@ -16,6 +16,8 @@ services:
         sync: false
       - key: CENTRAL_SHEET_ID
         sync: false
+      - key: CENTRAL_SHEET_TAB
+        sync: false
       - key: GOOGLE_SERVICE_ACCOUNT_JSON
         sync: false
       - key: RESEND_API_KEY

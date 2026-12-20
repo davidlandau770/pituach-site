@@ -4,6 +4,7 @@ import {
   ContactRecord,
   saveToCentralSheet,
   saveToSiteSheet,
+  hasSiteSheet,
   sendMail,
 } from "../dal/contact.dal";
 
@@ -17,12 +18,24 @@ const escapeHtml = (str: string) =>
 
 const nl2br = (str: string) => escapeHtml(str).replace(/\r?\n/g, "<br />");
 
-const formatDate = (date: Date) =>
-  new Intl.DateTimeFormat("he-IL", {
-    timeZone: "Asia/Jerusalem",
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(date);
+// Same look as the existing sheets: 05/05/2026 14:06:06, Israel time.
+const formatDate = (date: Date) => {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Asia/Jerusalem",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(date)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute}:${parts.second}`;
+};
 
 const logFailure = (what: string, result: PromiseSettledResult<unknown>) => {
   if (result.status === "rejected") {
@@ -36,6 +49,7 @@ export const sendContactEmailService = async (
   email: string,
   message: string,
   clientId: string,
+  phone = "",
 ): Promise<void> => {
   // 1. Validation
   const site = getSite(clientId);
@@ -57,6 +71,11 @@ export const sendContactEmailService = async (
     throw new CustomError("ההודעה קצרה מדי", 400, "VALIDATION");
   }
 
+  const safePhone = phone.trim();
+  if (safePhone && !/^[0-9+\-\s()]{3,20}$/.test(safePhone)) {
+    throw new CustomError("מספר טלפון לא תקין", 400, "VALIDATION");
+  }
+
   if (safeName.length > 100 || safeMessage.length > 5000) {
     throw new CustomError("ההודעה ארוכה מדי", 400, "VALIDATION");
   }
@@ -65,13 +84,14 @@ export const sendContactEmailService = async (
     receivedAt: formatDate(new Date()),
     name: safeName,
     email: safeEmail,
+    phone: safePhone,
     message: safeMessage,
   };
 
   // 2. Save the message and tell the site owner, all at once.
   const [central, siteSheet, owner] = await Promise.allSettled([
-    saveToCentralSheet(site, record),
-    saveToSiteSheet(site, record),
+    saveToCentralSheet(clientId, site, record),
+    saveToSiteSheet(clientId, site, record),
     sendMail({
       to: site.ownerEmail,
       replyTo: safeEmail,
@@ -82,6 +102,7 @@ export const sendContactEmailService = async (
           <h2 style="color: #333;">פנייה חדשה מהאתר ${escapeHtml(site.name)}</h2>
           <p><strong>שם:</strong> ${escapeHtml(safeName)}<br />
           <strong>אימייל:</strong> ${escapeHtml(safeEmail)}<br />
+          ${safePhone ? `<strong>טלפון:</strong> ${escapeHtml(safePhone)}<br />` : ""}
           <strong>תאריך:</strong> ${escapeHtml(record.receivedAt)}</p>
           <div style="background: #f9f9f9; padding: 10px; border-right: 4px solid #ddd; margin: 15px 0;">
             ${nl2br(safeMessage)}
@@ -99,7 +120,7 @@ export const sendContactEmailService = async (
   // The message counts as received if it was saved somewhere or reached the owner.
   const received =
     central.status === "fulfilled" ||
-    (site.sheetId && siteSheet.status === "fulfilled") ||
+    (hasSiteSheet(site) && siteSheet.status === "fulfilled") ||
     owner.status === "fulfilled";
 
   if (!received) {
