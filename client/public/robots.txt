@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://www.pituach770.com/sitemap.xml
+Sitemap: https://pituach770.com/sitemap.xml
