@@ -2,16 +2,32 @@ import { ContactSite, getSite } from "../contact/config/sites";
 import { sendEmail } from "../integrations/resend";
 import { CustomError } from "../utils/handleError";
 import { cleanText, escapeHtml, isUuid, nl2br, sameSecret } from "../utils/text";
-import { Conversation, finishReply, getConversation, getMessages, IncomingMessage, startReply, syncChat } from "./hub.dal";
+import { Conversation, finishReply, forgetChats, getConversation, getMessages, IncomingMessage, startReply, syncChat } from "./hub.dal";
 
 export const MAX_REPLY = 2000;
 const MAX_SYNC = 50;
 
-/** Messages of a site's own chat, sent by that site's server with its key */
-export const receiveChat = async (key: string | undefined, payload: any) => {
+/** The site a request comes from, by its key */
+const callingSite = (key: string | undefined, payload: any) => {
   const siteId = cleanText(payload?.siteId, 100);
   const site = getSite(siteId);
   if (!site?.apiKey || !key || !sameSecret(key, site.apiKey)) throw new CustomError("אין הרשאה", 403, "HUB");
+  return siteId;
+};
+
+/** A customer of a site deleted their account there: their chats are deleted here too */
+export const forgetCustomer = async (key: string | undefined, payload: any) => {
+  const siteId = callingSite(key, payload);
+  const ids: unknown = payload.conversationIds;
+  if (!Array.isArray(ids) || ids.length > 1000 || !ids.every((id) => typeof id === "string")) {
+    throw new CustomError("invalid_request", 400, "HUB");
+  }
+  return forgetChats(siteId, ids, cleanText(payload.email, 200));
+};
+
+/** Messages of a site's own chat, sent by that site's server with its key */
+export const receiveChat = async (key: string | undefined, payload: any) => {
+  const siteId = callingSite(key, payload);
 
   const conversation = payload.conversation ?? {};
   const externalId = cleanText(conversation.id, 200);

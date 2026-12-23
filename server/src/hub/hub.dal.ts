@@ -100,6 +100,17 @@ export const syncChat = (siteId: string, externalId: string, person: Person, mes
     }
   });
 
+/** Deletes a customer's chats of one site: those listed, and any other kept under their email */
+export const forgetChats = async (siteId: string, externalIds: string[], email: string) =>
+  (
+    await query(
+      `DELETE FROM hub_conversations
+       WHERE site_id = $1 AND channel = 'chat' AND (external_id = ANY($2::text[]) OR ($3 <> '' AND lower(email) = lower($3)))
+       RETURNING id`,
+      [siteId, externalIds, email],
+    )
+  ).length;
+
 export interface ListFilter {
   done: boolean | null;
   siteId: string;

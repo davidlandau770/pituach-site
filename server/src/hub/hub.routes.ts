@@ -5,7 +5,7 @@ import { CustomError } from "../utils/handleError";
 import { cleanText, isUuid } from "../utils/text";
 import { login, logout, requireOwner, sendCode } from "./hub.auth";
 import { failStuckReplies, getConversation, getMessages, listConversations, markRead, setDone } from "./hub.dal";
-import { MAX_REPLY, receiveChat, reply, replyProblem } from "./hub.service";
+import { forgetCustomer, MAX_REPLY, receiveChat, reply, replyProblem } from "./hub.service";
 
 const router = express.Router();
 const PAGE = 50;
@@ -20,6 +20,10 @@ router.use((_req, res, next) => {
 router.post("/messages", async (req, res) => {
   await receiveChat(req.get("x-contact-key"), req.body);
   res.json({ ok: true });
+});
+
+router.post("/forget", async (req, res) => {
+  res.json({ deleted: await forgetCustomer(req.get("x-contact-key"), req.body) });
 });
 
 router.post("/auth/code", sendCode);
