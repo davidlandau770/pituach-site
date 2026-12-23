@@ -4,9 +4,12 @@ import { siteCount } from "../config/sites";
 import {
   CENTRAL_SHEET_ID,
   GOOGLE_SERVICE_ACCOUNT_JSON,
+  HUB_OWNER_EMAILS,
   MAIL_FROM_ADDRESS,
   RESEND_API_KEY,
 } from "../../helpers/environments";
+
+import { databaseReady } from "../../integrations/postgres";
 
 const router = express.Router();
 
@@ -20,6 +23,8 @@ router.get("/status", (_req, res) => {
     googleServiceAccount: Boolean(GOOGLE_SERVICE_ACCOUNT_JSON),
     resend: Boolean(RESEND_API_KEY),
     mailFrom: Boolean(MAIL_FROM_ADDRESS),
+    hubDatabase: databaseReady(),
+    hubOwners: HUB_OWNER_EMAILS.length > 0,
   });
 });
 

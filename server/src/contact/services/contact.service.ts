@@ -1,23 +1,15 @@
-import { createHash, timingSafeEqual } from "crypto";
 import { CustomError } from "../../utils/handleError";
+import { escapeHtml, nl2br, sameSecret } from "../../utils/text";
 import { getSite } from "../config/sites";
 import {
   ContactRecord,
   saveToCentralSheet,
   saveToSiteSheet,
   hasSiteSheet,
+  saveToHub,
+  hasHub,
   sendMail,
 } from "../dal/contact.dal";
-
-const escapeHtml = (str: string) =>
-  str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-
-const nl2br = (str: string) => escapeHtml(str).replace(/\r?\n/g, "<br />");
 
 // Same look as the existing sheets: 05/05/2026 14:06:06, Israel time.
 const formatDate = (date: Date) => {
@@ -43,9 +35,6 @@ export interface TrustedOptions {
   ownerSubject?: unknown;
   confirmation?: { subject?: unknown; html?: unknown };
 }
-
-const sameSecret = (a: string, b: string) =>
-  timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
 
 const text = (value: unknown, max: number) =>
   typeof value === "string" && value.trim() ? value.trim().slice(0, max) : undefined;
@@ -88,8 +77,9 @@ export const sendContactEmailService = async (
     throw new CustomError("כתובת אימייל לא תקינה", 400, "VALIDATION");
   }
 
-  const safeName = name.trim();
-  const safeMessage = message.trim();
+  // Postgres cannot store NUL characters.
+  const safeName = name.replace(/\0/g, "").trim();
+  const safeMessage = message.replace(/\0/g, "").trim();
 
   if (safeMessage.length < 5) {
     throw new CustomError("ההודעה קצרה מדי", 400, "VALIDATION");
@@ -113,9 +103,10 @@ export const sendContactEmailService = async (
   };
 
   // 2. Save the message and tell the site owner, all at once.
-  const [central, siteSheet, owner] = await Promise.allSettled([
+  const [central, siteSheet, hub, owner] = await Promise.allSettled([
     saveToCentralSheet(clientId, site, record),
     saveToSiteSheet(clientId, site, record),
+    saveToHub(clientId, record),
     sendMail({
       to: site.ownerEmail,
       replyTo: safeEmail,
@@ -139,12 +130,14 @@ export const sendContactEmailService = async (
 
   logFailure("central sheet", central);
   logFailure("site sheet", siteSheet);
+  logFailure("hub database", hub);
   logFailure("owner email", owner);
 
   // The message counts as received if it was saved somewhere or reached the owner.
   const received =
     central.status === "fulfilled" ||
     (hasSiteSheet(site) && siteSheet.status === "fulfilled") ||
+    (hasHub() && hub.status === "fulfilled") ||
     owner.status === "fulfilled";
 
   if (!received) {

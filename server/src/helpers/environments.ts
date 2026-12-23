@@ -16,3 +16,13 @@ export const GOOGLE_SERVICE_ACCOUNT_JSON = process.env.GOOGLE_SERVICE_ACCOUNT_JS
 export const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
 // Sender address on a domain verified in Resend, e.g. noreply@pituach770.com.
 export const MAIL_FROM_ADDRESS = process.env.MAIL_FROM_ADDRESS || "";
+
+// The contact hub's inbox (src/hub), at /inbox in the site.
+export const IS_PRODUCTION = process.env.NODE_ENV === "production";
+// Postgres. Empty: no inbox, the forms go to sheets and email only.
+export const DATABASE_URL = process.env.DATABASE_URL || "";
+// Who may sign in to the inbox, comma separated.
+export const HUB_OWNER_EMAILS = (process.env.HUB_OWNER_EMAILS || "")
+  .split(",")
+  .map((email) => email.trim().toLowerCase())
+  .filter(Boolean);

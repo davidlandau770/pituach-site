@@ -22,3 +22,7 @@ services:
         sync: false
       - key: RESEND_API_KEY
         sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: HUB_OWNER_EMAILS
+        sync: false

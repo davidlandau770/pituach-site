@@ -11,6 +11,7 @@ import { CONTACT_SITES } from "../../helpers/environments";
  *     "ownerEmail": "owner@example.com",
  *     "sheetTab": "<optional tab for this site only>",
  *     "apiKey": "<optional secret; when set, every request must send it>",
+ *     "chatReplyUrl": "<optional, a site with its own chat: where the hub sends answers>",
  *     "sheetId": "<optional spreadsheet for that tab, default: the central one>"
  *   }
  * }
@@ -26,6 +27,9 @@ export interface ContactSite {
   // A site whose own server calls the hub sends this in the x-contact-key
   // header. Only such requests may set their own email subject and body.
   apiKey?: string;
+  // A site with its own chat sends its messages to the hub (src/hub) with
+  // apiKey, and receives the answers at this address with the same key.
+  chatReplyUrl?: string;
 }
 
 let sites: Record<string, ContactSite> = {};
@@ -38,5 +42,7 @@ try {
 
 export const getSite = (clientId: string): ContactSite | undefined =>
   Object.prototype.hasOwnProperty.call(sites, clientId) ? sites[clientId] : undefined;
+
+export const listSites = () => Object.entries(sites).map(([id, { name }]) => ({ id, name }));
 
 export const siteCount = () => Object.keys(sites).length;

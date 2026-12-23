@@ -1,3 +1,6 @@
 {
-  "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/api/hub/:path*", "destination": "https://pituach-site.onrender.com/api/hub/:path*" },
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
 }

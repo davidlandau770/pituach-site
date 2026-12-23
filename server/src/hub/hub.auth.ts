@@ -1,0 +1,80 @@
+import { randomBytes, randomInt } from "crypto";
+import { CookieOptions, NextFunction, Request, Response } from "express";
+import { HUB_OWNER_EMAILS, IS_PRODUCTION, RESEND_API_KEY } from "../helpers/environments";
+import { sendEmail } from "../integrations/resend";
+import { CustomError } from "../utils/handleError";
+import { cleanText, sameSecret, sha256 } from "../utils/text";
+import { addSession, CODE_MINUTES, deleteSession, saveLoginCode, sessionEmail, tryLoginCode, useLoginCode } from "./hub.dal";
+
+/** Sign in with a one-time code sent by email. Only the addresses in HUB_OWNER_EMAILS may enter. */
+
+const COOKIE = "hub_session";
+const SESSION_DAYS = 90;
+
+// The page and this API share one address (a rewrite in client/vercel.json), so the cookie never crosses sites
+const cookieOptions: CookieOptions = { httpOnly: true, secure: IS_PRODUCTION, sameSite: "strict", path: "/api/hub" };
+
+const toEmail = (value: unknown) => cleanText(value, 200).toLowerCase();
+const isOwner = (email: string) => HUB_OWNER_EMAILS.includes(email);
+
+const tokenOf = (req: Request) =>
+  (req.headers.cookie ?? "")
+    .split(";")
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(`${COOKIE}=`))
+    ?.slice(COOKIE.length + 1);
+
+export const sendCode = async (req: Request, res: Response) => {
+  const email = toEmail(req.body?.email);
+  if (!email) throw new CustomError("צריך להזין כתובת מייל", 400, "HUB");
+  if (isOwner(email)) {
+    const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
+    if (await saveLoginCode(email, sha256(code))) {
+      if (!RESEND_API_KEY && !IS_PRODUCTION) {
+        console.log("HUB", `login code: ${code}`);
+      } else {
+        await sendEmail({
+          to: email,
+          fromName: "מרכז הפניות",
+          subject: `קוד הכניסה שלך: ${code}`,
+          html: `<div dir="rtl" style="font-family: sans-serif; line-height: 1.6; text-align: right;">
+            <p>קוד הכניסה למרכז הפניות:</p>
+            <p style="font-size: 28px; font-weight: bold; letter-spacing: 4px;" dir="ltr">${code}</p>
+            <p>הקוד תקף ל-${CODE_MINUTES} דקות. אם לא ביקשת להיכנס, אפשר להתעלם מהמייל.</p>
+          </div>`,
+        });
+      }
+    }
+  }
+  // The same answer for every address, so nobody learns from it who may enter
+  res.json({ ok: true });
+};
+
+export const login = async (req: Request, res: Response) => {
+  const email = toEmail(req.body?.email);
+  const code = cleanText(req.body?.code, 20).replace(/\D/g, "");
+  const refused = new CustomError("הקוד שגוי או שפג תוקפו", 401, "HUB");
+  if (!isOwner(email) || !code) throw refused;
+  const saved = await tryLoginCode(email);
+  if (!saved || !sameSecret(sha256(code), saved.codeHash) || !(await useLoginCode(saved.id))) throw refused;
+  const token = randomBytes(32).toString("base64url");
+  await addSession(sha256(token), email, SESSION_DAYS);
+  res.cookie(COOKIE, token, { ...cookieOptions, maxAge: SESSION_DAYS * 864e5 });
+  res.json({ email });
+};
+
+export const logout = async (req: Request, res: Response) => {
+  const token = tokenOf(req);
+  if (token) await deleteSession(sha256(token));
+  res.clearCookie(COOKIE, cookieOptions);
+  res.json({ ok: true });
+};
+
+export const requireOwner = async (req: Request, res: Response, next: NextFunction) => {
+  const token = tokenOf(req);
+  const email = token ? await sessionEmail(sha256(token)) : undefined;
+  // Checked on every request, so an address taken off the list is out at once
+  if (!email || !isOwner(email)) throw new CustomError("צריך להיכנס מחדש", 401, "HUB");
+  res.locals.email = email;
+  next();
+};

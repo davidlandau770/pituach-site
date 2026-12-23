@@ -2,6 +2,8 @@ import { CENTRAL_SHEET_ID, CENTRAL_SHEET_TAB } from "../../helpers/environments"
 import { appendRecord } from "../../integrations/googleSheets";
 import { sendEmail, EmailInput } from "../../integrations/resend";
 import { ContactSite } from "../config/sites";
+import { addForm } from "../../hub/hub.dal";
+import { databaseReady } from "../../integrations/postgres";
 
 export interface ContactRecord {
   receivedAt: string;
@@ -56,5 +58,11 @@ export const saveToSiteSheet = (clientId: string, site: ContactSite, r: ContactR
     SITE_HEADER,
   );
 };
+
+/** The contact hub's own database, where the message is answered (src/hub). */
+export const hasHub = databaseReady;
+
+export const saveToHub = (clientId: string, r: ContactRecord) =>
+  hasHub() ? addForm(clientId, r, r.message) : Promise.resolve();
 
 export const sendMail = (input: EmailInput) => sendEmail(input);
