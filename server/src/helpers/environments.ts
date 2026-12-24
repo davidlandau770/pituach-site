@@ -26,3 +26,8 @@ export const HUB_OWNER_EMAILS = (process.env.HUB_OWNER_EMAILS || "")
   .split(",")
   .map((email) => email.trim().toLowerCase())
   .filter(Boolean);
+// Notifications to the inbox's Android app: the whole JSON key file of the Firebase project's service account.
+// Empty: no notifications, everything else works.
+export const FIREBASE_SERVICE_ACCOUNT_JSON = process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "";
+// Only for tests, a stand-in for Google that needs no sign-in. Ignored in production.
+export const FCM_TEST_URL = IS_PRODUCTION ? "" : process.env.FCM_TEST_URL || "";

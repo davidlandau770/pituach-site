@@ -3,6 +3,7 @@ import { sendContactController } from "../controllers/contact.controller";
 import { siteCount } from "../config/sites";
 import {
   CENTRAL_SHEET_ID,
+  FIREBASE_SERVICE_ACCOUNT_JSON,
   GOOGLE_SERVICE_ACCOUNT_JSON,
   HUB_OWNER_EMAILS,
   MAIL_FROM_ADDRESS,
@@ -25,6 +26,7 @@ router.get("/status", (_req, res) => {
     mailFrom: Boolean(MAIL_FROM_ADDRESS),
     hubDatabase: databaseReady(),
     hubOwners: HUB_OWNER_EMAILS.length > 0,
+    hubNotifications: Boolean(FIREBASE_SERVICE_ACCOUNT_JSON),
   });
 });
 

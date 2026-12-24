@@ -4,7 +4,7 @@ import { HUB_OWNER_EMAILS, IS_PRODUCTION, RESEND_API_KEY } from "../helpers/envi
 import { sendEmail } from "../integrations/resend";
 import { CustomError } from "../utils/handleError";
 import { cleanText, sameSecret, sha256 } from "../utils/text";
-import { addSession, CODE_MINUTES, deleteSession, saveLoginCode, sessionEmail, tryLoginCode, useLoginCode } from "./hub.dal";
+import { addSession, CODE_MINUTES, deleteSession, getSession, renewSession, saveLoginCode, tryLoginCode, useLoginCode } from "./hub.dal";
 
 /** Sign in with a one-time code sent by email. Only the addresses in HUB_OWNER_EMAILS may enter. */
 
@@ -13,6 +13,9 @@ const SESSION_DAYS = 90;
 
 // The page and this API share one address (a rewrite in client/vercel.json), so the cookie never crosses sites
 const cookieOptions: CookieOptions = { httpOnly: true, secure: IS_PRODUCTION, sameSite: "strict", path: "/api/hub" };
+
+const setCookie = (res: Response, token: string) =>
+  res.cookie(COOKIE, token, { ...cookieOptions, maxAge: SESSION_DAYS * 864e5 });
 
 const toEmail = (value: unknown) => cleanText(value, 200).toLowerCase();
 const isOwner = (email: string) => HUB_OWNER_EMAILS.includes(email);
@@ -59,7 +62,7 @@ export const login = async (req: Request, res: Response) => {
   if (!saved || !sameSecret(sha256(code), saved.codeHash) || !(await useLoginCode(saved.id))) throw refused;
   const token = randomBytes(32).toString("base64url");
   await addSession(sha256(token), email, SESSION_DAYS);
-  res.cookie(COOKIE, token, { ...cookieOptions, maxAge: SESSION_DAYS * 864e5 });
+  setCookie(res, token);
   res.json({ email });
 };
 
@@ -72,9 +75,16 @@ export const logout = async (req: Request, res: Response) => {
 
 export const requireOwner = async (req: Request, res: Response, next: NextFunction) => {
   const token = tokenOf(req);
-  const email = token ? await sessionEmail(sha256(token)) : undefined;
+  const hash = token ? sha256(token) : "";
+  const session = token ? await getSession(hash, SESSION_DAYS) : undefined;
   // Checked on every request, so an address taken off the list is out at once
-  if (!email || !isOwner(email)) throw new CustomError("צריך להיכנס מחדש", 401, "HUB");
-  res.locals.email = email;
+  if (!token || !session || !isOwner(session.email)) throw new CustomError("צריך להיכנס מחדש", 401, "HUB");
+  // As long as the inbox is in use the sign-in does not end, and with it the phone's notifications
+  if (session.old) {
+    await renewSession(hash, SESSION_DAYS);
+    setCookie(res, token);
+  }
+  res.locals.email = session.email;
+  res.locals.sessionHash = hash;
   next();
 };

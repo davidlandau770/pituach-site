@@ -1,10 +1,22 @@
 import express, { NextFunction, Request, Response } from "express";
 import { listSites } from "../contact/config/sites";
+import { pushReady } from "../integrations/fcm";
 import { databaseReady } from "../integrations/postgres";
 import { CustomError } from "../utils/handleError";
 import { cleanText, isUuid } from "../utils/text";
 import { login, logout, requireOwner, sendCode } from "./hub.auth";
-import { failStuckReplies, getConversation, getMessages, listConversations, markRead, setDone } from "./hub.dal";
+import {
+  failStuckReplies,
+  getConversation,
+  getDevice,
+  getMessages,
+  listConversations,
+  markRead,
+  saveDevice,
+  setDone,
+  setMutedSites,
+} from "./hub.dal";
+import { notifyRead, sendTestNotification } from "./hub.notify";
 import { forgetCustomer, MAX_REPLY, receiveChat, reply, replyProblem } from "./hub.service";
 
 const router = express.Router();
@@ -61,18 +73,55 @@ router.get("/conversations/:id", async (req, res) => {
 });
 
 router.post("/conversations/:id/read", async (req, res) => {
-  if (isUuid(req.body?.lastMessageId)) await markRead(req.params.id, req.body.lastMessageId);
+  const readAt = isUuid(req.body?.lastMessageId) && (await markRead(req.params.id, req.body.lastMessageId));
+  if (readAt) notifyRead(req.params.id, readAt);
   res.json({ ok: true });
 });
 
 router.post("/conversations/:id/reply", async (req, res) => {
-  await reply(req.params.id, req.body?.id, req.body?.body);
-  res.json({ ok: true });
+  // An answer cut off by a restart may be tried again
+  await failStuckReplies();
+  res.json({ delivery: await reply(req.params.id, req.body?.id, req.body?.body) });
 });
 
 router.post("/conversations/:id/done", async (req, res) => {
   await setDone(req.params.id, req.body?.done === true);
   res.json({ ok: true });
+});
+
+// The Android app: it reports its phone here, and the page shows that phone's settings
+router.post("/device", async (req, res) => {
+  const token = cleanText(req.body?.token, 1000);
+  if (!token) throw new CustomError("invalid_request", 400, "HUB");
+  await saveDevice(res.locals.sessionHash, token, req.body?.allowed !== false);
+  res.json({ ok: true });
+});
+
+router.get("/device", async (_req, res) => {
+  const device = await getDevice(res.locals.sessionHash);
+  res.json({ ready: pushReady(), device: device ? { allowed: device.allowed, muted: device.muted } : null });
+});
+
+router.post("/device/muted", async (req, res) => {
+  const known = listSites().map((site) => site.id);
+  const muted: unknown = req.body?.sites;
+  if (!Array.isArray(muted)) throw new CustomError("invalid_request", 400, "HUB");
+  await setMutedSites(res.locals.sessionHash, known.filter((id) => muted.includes(id)));
+  res.json({ ok: true });
+});
+
+router.post("/device/test", async (_req, res) => {
+  const device = await getDevice(res.locals.sessionHash);
+  if (!device) throw new CustomError("הטלפון הזה עוד לא רשום לקבלת התראות", 409, "HUB");
+  try {
+    if ((await sendTestNotification(device.token)) === "sent") {
+      res.json({ ok: true });
+      return;
+    }
+  } catch (err) {
+    console.error("HUB", `test notification failed: ${(err as Error).message}`);
+  }
+  throw new CustomError("ההתראה לא נשלחה", 502, "HUB");
 });
 
 // Database errors stay in the log: the answer does not show them

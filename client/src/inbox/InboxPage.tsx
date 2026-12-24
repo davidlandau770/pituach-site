@@ -3,7 +3,9 @@ import { Box, Button, Typography } from "@mui/material";
 import { useParams } from "react-router-dom";
 import { ApiError, getMe, logout, type Me } from "./api";
 import ConversationList from "./ConversationList";
+import { hubApp } from "./hubApp";
 import LoginForm from "./LoginForm";
+import NotificationsDialog from "./NotificationsDialog";
 import Thread from "./Thread";
 import { colors } from "./styles";
 
@@ -14,6 +16,7 @@ const InboxPage: FC = () => {
   const [me, setMe] = useState<Me | null>();
   const [error, setError] = useState("");
   const [version, setVersion] = useState(0);
+  const [settings, setSettings] = useState(false);
 
   const loadMe = useCallback(
     () =>
@@ -21,6 +24,7 @@ const InboxPage: FC = () => {
         (value) => {
           setError("");
           setMe(value);
+          hubApp?.signedIn();
         },
         (err: unknown) => {
           if (err instanceof ApiError && err.status === 401) setMe(null);
@@ -77,10 +81,18 @@ const InboxPage: FC = () => {
             }}
           >
             <Typography sx={{ fontWeight: 700, fontSize: 18 }}>מרכז הפניות</Typography>
-            <Button size="small" onClick={() => void signOut()} sx={{ color: colors.muted }}>
-              יציאה
-            </Button>
+            <Box>
+              {hubApp && (
+                <Button size="small" onClick={() => setSettings(true)} sx={{ color: colors.accent }}>
+                  התראות
+                </Button>
+              )}
+              <Button size="small" onClick={() => void signOut()} sx={{ color: colors.muted }}>
+                יציאה
+              </Button>
+            </Box>
           </Box>
+          {settings && <NotificationsDialog sites={me.sites} onClose={() => setSettings(false)} onSignedOut={onSignedOut} />}
           <Box
             component="main"
             sx={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "360px minmax(0, 1fr)" } }}

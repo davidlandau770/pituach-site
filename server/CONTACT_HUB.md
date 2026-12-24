@@ -49,6 +49,7 @@
 | `CORS_WHITE_LIST` | הכתובות של כל האתרים ששולחים פניות |
 | `DATABASE_URL` | כתובת מסד Postgres, למסך הפניות |
 | `HUB_OWNER_EMAILS` | המיילים שמורשים להיכנס למסך הפניות, מופרדים בפסיק |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | להתראות באפליקציה, ראו `android/README.md` |
 
 את `GOOGLE_SHEET_URL` ו-`SITE_URL` אפשר למחוק, הם כבר לא בשימוש.
 
@@ -71,7 +72,7 @@
 ### 4. בדיקה
 
 `https://pituach-site.onrender.com/api/contact/status` מציג מה מוגדר, בלי הערכים עצמם.
-כל השדות צריכים להיות `true` (`hubDatabase` ו-`hubOwners` רק אם משתמשים במסך הפניות), ו-`sites` צריך להיות מספר האתרים.
+כל השדות צריכים להיות `true` (`hubDatabase` ו-`hubOwners` רק אם משתמשים במסך הפניות, `hubNotifications` רק אם משתמשים באפליקציה), ו-`sites` צריך להיות מספר האתרים.
 
 ## הוספת אתר חדש
 

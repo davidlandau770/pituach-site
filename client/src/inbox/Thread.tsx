@@ -43,6 +43,15 @@ const Thread: FC<Props> = ({ id, siteName, maxReply, onChanged, onSignedOut }) =
     markRead(id, lastId).then(onChanged, () => undefined);
   }, [id, lastId, onChanged]);
 
+  // The phone's keyboard makes the page shorter: the last message stays in sight above it
+  useEffect(() => {
+    const onResize = () => {
+      if (document.activeElement?.tagName === "TEXTAREA") end.current?.scrollIntoView({ block: "end" });
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
     setActionError("");

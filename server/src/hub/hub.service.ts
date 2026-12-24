@@ -2,7 +2,20 @@ import { ContactSite, getSite } from "../contact/config/sites";
 import { sendEmail } from "../integrations/resend";
 import { CustomError } from "../utils/handleError";
 import { cleanText, escapeHtml, isUuid, nl2br, sameSecret } from "../utils/text";
-import { Conversation, finishReply, forgetChats, getConversation, getMessages, IncomingMessage, startReply, syncChat } from "./hub.dal";
+import {
+  addForm,
+  Conversation,
+  deliveryOf,
+  finishReply,
+  forgetChats,
+  getConversation,
+  getMessages,
+  IncomingMessage,
+  Person,
+  startReply,
+  syncChat,
+} from "./hub.dal";
+import { notifyMessage, notifyRead } from "./hub.notify";
 
 export const MAX_REPLY = 2000;
 const MAX_SYNC = 50;
@@ -23,6 +36,12 @@ export const forgetCustomer = async (key: string | undefined, payload: any) => {
     throw new CustomError("invalid_request", 400, "HUB");
   }
   return forgetChats(siteId, ids, cleanText(payload.email, 200));
+};
+
+/** A contact form of one of the sites (src/contact) */
+export const receiveForm = async (siteId: string, person: Omit<Person, "details">, body: string) => {
+  const arrived = await addForm(siteId, person, body);
+  notifyMessage({ ...arrived, siteId, name: person.name, canReply: !replyProblem({ siteId, channel: "form" }) });
 };
 
 /** Messages of a site's own chat, sent by that site's server with its key */
@@ -49,21 +68,28 @@ export const receiveChat = async (key: string | undefined, payload: any) => {
       createdAt: createdAt > now ? now : createdAt,
     };
   });
-  await syncChat(
+  const name = cleanText(conversation.name, 200);
+  const { conversationId, waiting, readAt } = await syncChat(
     siteId,
     externalId,
     {
-      name: cleanText(conversation.name, 200),
+      name,
       email: cleanText(conversation.email, 200),
       phone: cleanText(conversation.phone, 50),
       details: cleanText(conversation.details, 500),
     },
     messages,
   );
+  if (readAt) notifyRead(conversationId, readAt);
+  const last = waiting.at(-1);
+  if (last) {
+    const body = waiting.map((message) => message.body).join("\n");
+    notifyMessage({ ...last, body, siteId, name, canReply: !replyProblem({ siteId, channel: "chat" }) });
+  }
 };
 
 /** Whether an answer has a way to reach the customer, and if not, why */
-export const replyProblem = (conversation: Conversation): string | null => {
+export const replyProblem = (conversation: Pick<Conversation, "siteId" | "channel">): string | null => {
   const site = getSite(conversation.siteId);
   if (!site) return "האתר הזה כבר לא מוגדר במרכז הפניות";
   if (conversation.channel === "chat" && (!site.chatReplyUrl || !site.apiKey)) return "לא הוגדרה כתובת למענה בצ'אט של האתר הזה";
@@ -103,7 +129,10 @@ const replyInChat = async (site: ContactSite, conversation: Conversation, id: st
   if (!res.ok) throw new Error(`the site answered ${res.status}`);
 };
 
-/** `id` is chosen by the page, so sending the same answer again never reaches the customer twice */
+/**
+ * `id` is chosen by the page or the app, so sending the same answer again never reaches the customer twice.
+ * Returns whether it reached the customer's side.
+ */
 export const reply = async (conversationId: string, id: unknown, rawBody: unknown) => {
   const body = cleanText(rawBody, MAX_REPLY + 1);
   if (!isUuid(id) || !body) throw new CustomError("אי אפשר לשלוח תשובה ריקה", 400, "HUB");
@@ -112,14 +141,16 @@ export const reply = async (conversationId: string, id: unknown, rawBody: unknow
   if (!conversation) throw new CustomError("השיחה לא נמצאה", 404, "HUB");
   const problem = replyProblem(conversation);
   if (problem) throw new CustomError(problem, 409, "HUB");
-  if (!(await startReply(conversationId, id, body))) return;
+  if (!(await startReply(conversationId, id, body))) return (await deliveryOf(id)) ?? "failed";
 
   const site = getSite(conversation.siteId)!;
   try {
     await (conversation.channel === "chat" ? replyInChat : replyByEmail)(site, conversation, id, body);
     await finishReply(id, "sent");
+    return "sent";
   } catch (err) {
     console.error("HUB", `reply to ${conversation.siteId} failed: ${(err as Error).message}`);
     await finishReply(id, "failed");
+    return (await deliveryOf(id)) ?? "failed";
   }
 };

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The page's own background (client/src/inbox/styles.ts), so opening the app does not flash white -->
+    <color name="page">#090D1A</color>
+    <color name="text">#DCE3F0</color>
+    <color name="accent">#A698F0</color>
+
+    <style name="Inbox" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

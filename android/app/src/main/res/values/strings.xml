@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">מרכז הפניות</string>
+    <string name="channel_messages">הודעות חדשות</string>
+    <string name="no_name">ללא שם</string>
+    <string name="me">אני</string>
+    <string name="reply">תשובה</string>
+    <string name="reply_hint">התשובה שלך</string>
+    <string name="sending">התשובה נשלחת…</string>
+    <string name="sent">התשובה נשלחה</string>
+    <string name="not_sent">התשובה ל%1$s לא נשלחה</string>
+    <string name="not_sent_text">כדאי לבדוק בשיחה. מה שכתבת: %1$s</string>
+    <string name="test_title">התראת ניסיון</string>
+    <string name="test_text">ההתראות עובדות בטלפון הזה.</string>
+    <string name="offline">אין חיבור למרכז הפניות</string>
+    <string name="retry">ניסיון נוסף</string>
+</resources>

@@ -70,6 +70,16 @@ const SCHEMA = `
     email text NOT NULL,
     expires_at timestamptz NOT NULL
   );
+
+  -- Phones with the inbox's app, one for each sign-in. Signing out removes the phone.
+  CREATE TABLE IF NOT EXISTS hub_devices (
+    session_hash text PRIMARY KEY REFERENCES hub_sessions (token_hash) ON DELETE CASCADE,
+    push_token text NOT NULL UNIQUE,
+    -- Whether the phone lets the app show notifications
+    allowed boolean NOT NULL DEFAULT true,
+    -- Sites this phone gets no notifications from
+    muted_sites text[] NOT NULL DEFAULT '{}'
+  );
 `;
 
 /** Creates the tables on first use. A failure is tried again on the next call. */

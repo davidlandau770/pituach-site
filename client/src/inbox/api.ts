@@ -43,6 +43,13 @@ export interface ThreadData {
   replyProblem: string | null;
 }
 
+export interface DeviceData {
+  // Whether the server is set up to send notifications
+  ready: boolean;
+  // The phone this page is open on, once the Android app reported it
+  device: { allowed: boolean; muted: string[] } | null;
+}
+
 export type Status = "open" | "done" | "all";
 
 export class ApiError extends Error {
@@ -84,3 +91,7 @@ export const markRead = (id: string, lastMessageId: string) => call(`/conversati
 export const sendReply = (id: string, messageId: string, body: string) =>
   call(`/conversations/${id}/reply`, { id: messageId, body });
 export const setDone = (id: string, done: boolean) => call(`/conversations/${id}/done`, { done });
+
+export const getDevice = () => call<DeviceData>("/device");
+export const setMutedSites = (sites: string[]) => call("/device/muted", { sites });
+export const testNotification = () => call("/device/test", {});
