@@ -65,6 +65,8 @@ export const receiveChat = async (key: string | undefined, payload: any) => {
       body,
       fromOwner: raw.fromOwner === true,
       closes: raw.closes === true,
+      received: raw.fromOwner === true && (raw.received === true || raw.seen === true),
+      seen: raw.fromOwner === true && raw.seen === true,
       createdAt: createdAt > now ? now : createdAt,
     };
   });

@@ -1,6 +1,8 @@
 import { type FC, type KeyboardEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Box, Button, IconButton, TextField, Typography } from "@mui/material";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
+import DoneIcon from "@mui/icons-material/Done";
+import DoneAllIcon from "@mui/icons-material/DoneAll";
 import { Link as RouterLink } from "react-router-dom";
 import { getThread, markRead, sendReply, setDone, type Message } from "./api";
 import { colors, fieldSx, formatTime, primaryButtonSx } from "./styles";
@@ -14,7 +16,18 @@ interface Props {
   onSignedOut: () => void;
 }
 
-const DELIVERY = { sending: "נשלח...", sent: "נשלח", failed: "לא נשלח" };
+/** What became of our answer: ticks like WhatsApp's, or words while it is on its way and when it failed */
+const DeliveryMark: FC<{ message: Message }> = ({ message: { delivery, received, seen } }) => {
+  if (delivery !== "sent") return <span>{delivery === "sending" ? "נשלח..." : "לא נשלח"}</span>;
+  const label = seen ? "הלקוח ראה" : received ? "הגיע ללקוח" : "נשלח";
+  const Icon = received || seen ? DoneAllIcon : DoneIcon;
+  return (
+    <Icon
+      titleAccess={label}
+      sx={{ fontSize: 17, color: seen ? colors.seen : "inherit" }}
+    />
+  );
+};
 
 // Works without https too, unlike crypto.randomUUID, for testing from a phone on the local network
 const newId = () => {
@@ -97,25 +110,37 @@ const Thread: FC<Props> = ({ id, siteName, maxReply, onChanged, onSignedOut }) =
         maxWidth: "85%",
         p: 1.5,
         borderRadius: "14px",
-        background: m.fromOwner ? colors.own : colors.raised,
+        background: m.fromOwner ? colors.own : colors.bubble,
       }}
     >
       <Typography dir="auto" sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
         {m.body}
       </Typography>
-      <Typography sx={{ fontSize: 12, mt: 0.5, color: m.delivery === "failed" ? colors.error : colors.muted }}>
-        {formatTime(m.createdAt)}
-        {m.fromOwner && ` · ${DELIVERY[m.delivery]}`}
+      <Typography
+        component="div"
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
+          fontSize: 12,
+          mt: 0.5,
+          color: m.delivery === "failed" ? colors.error : colors.bubbleMuted,
+        }}
+      >
+        {m.fromOwner && <DeliveryMark message={m} />}
         {m.delivery === "failed" && (
           <Button
             size="small"
             disabled={busy}
             onClick={() => void run(() => sendReply(id, m.id, m.body))}
-            sx={{ color: colors.accent, py: 0, minWidth: 0, marginInlineStart: 1 }}
+            sx={{ color: colors.text, textDecoration: "underline", py: 0, minWidth: 0 }}
           >
             ניסיון נוסף
           </Button>
         )}
+        <Box component="span" sx={{ marginInlineStart: "auto" }}>
+          {formatTime(m.createdAt)}
+        </Box>
       </Typography>
     </Box>
   );

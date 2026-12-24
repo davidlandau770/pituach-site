@@ -2,11 +2,14 @@ export const colors = {
   page: "#090D1A",
   panel: "#0F1426",
   raised: "#171D35",
-  line: "rgba(160, 148, 220, 0.18)",
+  line: "rgba(168, 158, 226, 0.26)",
   text: "#DCE3F0",
   muted: "#93A0BC",
   accent: "#A698F0",
-  own: "#2C2858",
+  own: "#453A8C",
+  bubble: "#2A3454",
+  bubbleMuted: "#C3CCE0",
+  seen: "#5CC8FF",
   error: "#FF9B9B",
 };
 

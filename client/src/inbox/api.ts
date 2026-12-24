@@ -34,6 +34,9 @@ export interface Message {
   fromOwner: boolean;
   body: string;
   delivery: "sending" | "sent" | "failed";
+  // Whether the customer's phone got our answer, and showed it. Known only in chats.
+  received: boolean;
+  seen: boolean;
   createdAt: string;
 }
 

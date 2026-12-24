@@ -19,6 +19,8 @@ export interface Message {
   fromOwner: boolean;
   body: string;
   delivery: "sending" | "sent" | "failed";
+  received: boolean;
+  seen: boolean;
   createdAt: Date;
 }
 
@@ -34,12 +36,14 @@ export interface IncomingMessage {
   fromOwner: boolean;
   body: string;
   closes: boolean;
+  received: boolean;
+  seen: boolean;
   createdAt: Date;
 }
 
 const CONVERSATION = `c.id, c.site_id AS "siteId", c.channel, c.external_id AS "externalId", c.name, c.email, c.phone,
   c.details, c.done, c.last_message_at AS "lastMessageAt"`;
-const MESSAGE = `id, from_owner AS "fromOwner", body, delivery, created_at AS "createdAt"`;
+const MESSAGE = `id, from_owner AS "fromOwner", body, delivery, received, seen, created_at AS "createdAt"`;
 
 /** What arrived and still waits for an answer, for the notification */
 export interface Arrived {
@@ -84,12 +88,16 @@ export const syncChat = (siteId: string, externalId: string, person: Person, mes
     let latestNew: IncomingMessage | null = null;
     const added: string[] = [];
     for (const message of messages) {
-      // An answer of ours that seemed to fail but did reach the site comes back here, and is then marked as sent
+      // An answer of ours that seemed to fail but did reach the site comes back here, and is then marked as sent.
+      // What the customer received or saw stays so, even if an older update arrives late.
       const saved = await client.query(
-        `INSERT INTO hub_messages (id, conversation_id, from_owner, body, created_at) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (id) DO UPDATE SET delivery = 'sent' WHERE hub_messages.conversation_id = excluded.conversation_id
+        `INSERT INTO hub_messages (id, conversation_id, from_owner, body, created_at, received, seen)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (id) DO UPDATE SET delivery = 'sent', received = hub_messages.received OR excluded.received,
+           seen = hub_messages.seen OR excluded.seen
+         WHERE hub_messages.conversation_id = excluded.conversation_id
          RETURNING (xmax = 0) AS added`,
-        [message.id, id, message.fromOwner, message.body, message.createdAt],
+        [message.id, id, message.fromOwner, message.body, message.createdAt, message.received, message.seen],
       );
       if (saved.rows[0]?.added) added.push(message.id);
       if (saved.rows[0]?.added && (!latestNew || message.createdAt >= latestNew.createdAt)) latestNew = message;

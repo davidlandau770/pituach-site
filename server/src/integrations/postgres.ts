@@ -53,6 +53,9 @@ const SCHEMA = `
     read_at timestamptz,
     created_at timestamptz NOT NULL DEFAULT now()
   );
+  -- Only for our answers in a chat whose site reports it: the customer's phone got it, and showed it
+  ALTER TABLE hub_messages ADD COLUMN IF NOT EXISTS received boolean NOT NULL DEFAULT false;
+  ALTER TABLE hub_messages ADD COLUMN IF NOT EXISTS seen boolean NOT NULL DEFAULT false;
   CREATE INDEX IF NOT EXISTS hub_messages_conversation ON hub_messages (conversation_id, created_at);
 
   CREATE TABLE IF NOT EXISTS hub_login_codes (
