@@ -1,9 +1,15 @@
 import { type FC, type FormEvent, useState } from "react";
 import { Box, Button, TextField, Typography } from "@mui/material";
-import { login, requestCode } from "./api";
 import { colors, fieldSx, primaryButtonSx } from "./styles";
 
-const LoginForm: FC<{ onDone: () => void }> = ({ onDone }) => {
+interface Props {
+  title: string;
+  requestCode: (email: string) => Promise<unknown>;
+  login: (email: string, code: string) => Promise<unknown>;
+  onDone: () => void;
+}
+
+const LoginForm: FC<Props> = ({ title, requestCode, login, onDone }) => {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
@@ -46,7 +52,7 @@ const LoginForm: FC<{ onDone: () => void }> = ({ onDone }) => {
       }}
     >
       <Typography component="h1" sx={{ fontSize: 24, fontWeight: 700 }}>
-        מרכז הפניות
+        {title}
       </Typography>
       {sent ? (
         <>

@@ -4,7 +4,7 @@ import { pushReady } from "../integrations/fcm";
 import { databaseReady } from "../integrations/postgres";
 import { CustomError } from "../utils/handleError";
 import { cleanText, isUuid } from "../utils/text";
-import { login, logout, requireOwner, sendCode } from "./hub.auth";
+import { inbox, login, logout, requireSession, sendCode } from "./hub.auth";
 import {
   failStuckReplies,
   getConversation,
@@ -16,6 +16,7 @@ import {
   setDone,
   setMutedSites,
 } from "./hub.dal";
+import leadsRoutes from "./hub.leads";
 import { notifyRead, sendTestNotification } from "./hub.notify";
 import { forgetCustomer, MAX_REPLY, receiveChat, reply, replyProblem } from "./hub.service";
 
@@ -38,12 +39,15 @@ router.post("/forget", async (req, res) => {
   res.json({ deleted: await forgetCustomer(req.get("x-contact-key"), req.body) });
 });
 
-router.post("/auth/code", sendCode);
-router.post("/auth/login", login);
+router.post("/auth/code", sendCode(inbox));
+router.post("/auth/login", login(inbox));
 router.post("/auth/logout", logout);
 
+// The clients' page, with its own sign in
+router.use("/leads", leadsRoutes);
+
 // Everything below is only for the signed-in owner
-router.use(requireOwner);
+router.use(requireSession(inbox));
 
 router.param("id", (_req, _res, next, id) => {
   next(isUuid(id) ? undefined : new CustomError("השיחה לא נמצאה", 404, "HUB"));

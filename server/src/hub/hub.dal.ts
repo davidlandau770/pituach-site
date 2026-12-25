@@ -148,6 +148,8 @@ export interface ListFilter {
   limit: number;
 }
 
+const searchPattern = (search: string) => search && `%${search.replace(/[\\%_]/g, "\\$&")}%`;
+
 export const listConversations = ({ done, siteId, search, limit }: ListFilter) =>
   query<Conversation & { unread: number; lastBody: string; lastFromOwner: boolean }>(
     `SELECT ${CONVERSATION}, last.body AS "lastBody", last.from_owner AS "lastFromOwner",
@@ -162,7 +164,7 @@ export const listConversations = ({ done, siteId, search, limit }: ListFilter) =
          OR EXISTS (SELECT 1 FROM hub_messages m WHERE m.conversation_id = c.id AND m.body ILIKE $3))
      ORDER BY c.last_message_at DESC, c.id
      LIMIT $4`,
-    [done, siteId, search && `%${search.replace(/[\\%_]/g, "\\$&")}%`, limit],
+    [done, siteId, searchPattern(search), limit],
   );
 
 export const getConversation = async (id: string) =>
@@ -220,6 +222,46 @@ export const deliveryOf = async (id: string) =>
 /** Answers that were on their way when the server stopped: nobody is waiting for them any more */
 export const failStuckReplies = () =>
   query(`UPDATE hub_messages SET delivery = 'failed' WHERE delivery = 'sending' AND created_at < now() - interval '5 minutes'`);
+
+// ---- The clients' page: contact forms only, and only of the sites given ----
+
+export interface Lead {
+  id: string;
+  siteId: string;
+  name: string;
+  email: string;
+  phone: string;
+  body: string;
+  done: boolean;
+  // When an answer was sent from the inbox
+  answeredAt: Date | null;
+  createdAt: Date;
+}
+
+export const listLeads = (siteIds: string[], { done, search, limit }: Omit<ListFilter, "siteId">) =>
+  query<Lead>(
+    `SELECT c.id, c.site_id AS "siteId", c.name, c.email, c.phone, first.body, c.client_done AS done, c.created_at AS "createdAt",
+       (SELECT max(created_at) FROM hub_messages m WHERE m.conversation_id = c.id AND m.from_owner AND m.delivery = 'sent') AS "answeredAt"
+     FROM hub_conversations c
+     JOIN LATERAL (
+       SELECT body FROM hub_messages WHERE conversation_id = c.id AND NOT from_owner ORDER BY created_at, id LIMIT 1
+     ) first ON true
+     WHERE c.channel = 'form' AND c.site_id = ANY($1::text[])
+       AND ($2::boolean IS NULL OR c.client_done = $2)
+       AND ($3 = '' OR c.name ILIKE $3 OR c.email ILIKE $3 OR c.phone ILIKE $3 OR first.body ILIKE $3)
+     ORDER BY c.created_at DESC, c.id
+     LIMIT $4`,
+    [siteIds, done, searchPattern(search), limit],
+  );
+
+/** Returns false when there is no such contact form in these sites */
+export const setLeadDone = async (siteIds: string[], id: string, done: boolean) =>
+  (
+    await query(
+      `UPDATE hub_conversations SET client_done = $3 WHERE id = $2 AND channel = 'form' AND site_id = ANY($1::text[]) RETURNING id`,
+      [siteIds, id, done],
+    )
+  ).length > 0;
 
 // ---- Sign in ----
 

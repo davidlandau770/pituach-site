@@ -5,6 +5,8 @@ import AllProjectsPage from "./pages/AllProjectsPage";
 
 // Only for the site's owner, so visitors do not download it
 const InboxPage = lazy(() => import("./inbox/InboxPage"));
+// Only for clients whose sites we built
+const LeadsPage = lazy(() => import("./leads/LeadsPage"));
 
 const App = () => (
   <Routes>
@@ -15,6 +17,14 @@ const App = () => (
       element={
         <Suspense fallback={null}>
           <InboxPage />
+        </Suspense>
+      }
+    />
+    <Route
+      path="/leads"
+      element={
+        <Suspense fallback={null}>
+          <LeadsPage />
         </Suspense>
       }
     />

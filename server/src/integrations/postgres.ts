@@ -39,6 +39,8 @@ const SCHEMA = `
     created_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (site_id, external_id)
   );
+  -- What the site's client marked in the clients' page. Apart from "done", which is the inbox owner's.
+  ALTER TABLE hub_conversations ADD COLUMN IF NOT EXISTS client_done boolean NOT NULL DEFAULT false;
   CREATE INDEX IF NOT EXISTS hub_conversations_last ON hub_conversations (last_message_at DESC);
 
   CREATE TABLE IF NOT EXISTS hub_messages (

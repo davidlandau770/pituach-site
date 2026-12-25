@@ -1,7 +1,7 @@
 import { type FC, useCallback, useEffect, useState } from "react";
 import { Box, Button, Typography } from "@mui/material";
 import { useParams } from "react-router-dom";
-import { ApiError, getMe, logout, type Me } from "./api";
+import { ApiError, getMe, login, logout, type Me, requestCode } from "./api";
 import ConversationList from "./ConversationList";
 import { hubApp } from "./hubApp";
 import LoginForm from "./LoginForm";
@@ -66,7 +66,9 @@ const InboxPage: FC = () => {
         </Box>
       )}
       {me === undefined && !error && <Typography sx={{ m: "auto", color: colors.muted }}>טוען...</Typography>}
-      {me === null && <LoginForm onDone={() => void loadMe()} />}
+      {me === null && (
+        <LoginForm title="מרכז הפניות" requestCode={requestCode} login={login} onDone={() => void loadMe()} />
+      )}
       {me && (
         <>
           <Box

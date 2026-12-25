@@ -9,6 +9,7 @@ import { CONTACT_SITES } from "../../helpers/environments";
  *     "name": "פיתוח 770",
  *     "url": "https://pituach770.com",
  *     "ownerEmail": "owner@example.com",
+ *     "clientEmails": ["<optional, who may see this site's messages in the clients' page>"],
  *     "sheetTab": "<optional tab for this site only>",
  *     "apiKey": "<optional secret; when set, every request must send it>",
  *     "chatReplyUrl": "<optional, a site with its own chat: where the hub sends answers>",
@@ -22,6 +23,8 @@ export interface ContactSite {
   name: string;
   url: string;
   ownerEmail: string;
+  // Who may see this site's contact forms at /leads (src/hub/hub.leads.ts). Nobody, unless listed.
+  clientEmails?: string[];
   sheetId?: string;
   sheetTab?: string;
   // A site whose own server calls the hub sends this in the x-contact-key
@@ -44,5 +47,13 @@ export const getSite = (clientId: string): ContactSite | undefined =>
   Object.prototype.hasOwnProperty.call(sites, clientId) ? sites[clientId] : undefined;
 
 export const listSites = () => Object.entries(sites).map(([id, { name }]) => ({ id, name }));
+
+/** The sites whose clients' page this address may see */
+export const sitesOfClient = (email: string) =>
+  Object.entries(sites)
+    .filter(([, { clientEmails }]) =>
+      [clientEmails ?? []].flat().some((allowed) => typeof allowed === "string" && allowed.trim().toLowerCase() === email),
+    )
+    .map(([id, { name }]) => ({ id, name }));
 
 export const siteCount = () => Object.keys(sites).length;

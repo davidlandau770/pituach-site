@@ -63,7 +63,7 @@ export class ApiError extends Error {
   }
 }
 
-const call = async <T>(path: string, body?: unknown): Promise<T> => {
+export const call = async <T>(path: string, body?: unknown): Promise<T> => {
   let res: Response;
   try {
     res = await fetch(`/api/hub${path}`, {
